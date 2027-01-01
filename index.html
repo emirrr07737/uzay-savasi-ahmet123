@@ -14,6 +14,9 @@ canvas{display:block;touch-action:none}
 #menu{position:fixed;inset:0;overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;text-align:center;padding:20px;background:rgba(13,16,36,.82)}
 #menu[hidden],#ships[hidden],#boss[hidden]{display:none}
 #menu>*{flex-shrink:0}
+#net,#top{display:flex;flex-direction:column;align-items:center;gap:10px}
+#net[hidden],#top[hidden]{display:none}
+#menu input{width:240px;box-sizing:border-box;font:700 22px system-ui;text-align:center;padding:12px;border:0;border-radius:99px}
 #ships{display:flex;flex-direction:column;gap:10px}
 #st{position:fixed;top:68px;left:0;right:0;text-align:center;font:700 18px system-ui;pointer-events:none;text-shadow:0 0 6px #000}
 #boss{position:fixed;top:98px;left:12%;right:12%;height:10px;border:2px solid #fff;border-radius:9px;pointer-events:none}
@@ -33,9 +36,12 @@ button{min-width:240px;font:700 20px system-ui;padding:14px 40px;border:0;border
 <div id="menu">
 <h1 id="t">Uzay Savaşı</h1>
 <p id="m">Parmağını sürükle, gemiyi yönet.<br>Roketler otomatik ateşlenir.<br>Rakip gemileri, göktaşlarını ve roketleri vur.<br>Kırmızı mermilerden kaç!<br>Yıldız topla, yeşil güçle üçlü ateş aç.<br>(Bilgisayarda ok tuşları da olur.)</p>
-<button id="go">♾️ Sonsuz Mod</button><button id="race">🏁 Yarış Modu</button><button id="hard" style="background:#ff4d5e;color:#fff">💀 Hardcore Mod</button><button id="hangar">🚀 Gemiler</button><div id="ships" hidden></div><button id="opts">⚙️ Ayarlar</button><button id="zero" hidden style="background:#ff4d5e;color:#fff"></button><button id="snd" hidden></button><button id="mus" hidden></button><button id="back" hidden>Geri</button><button id="rev" hidden style="background:#4dff9a"></button><button id="again" hidden>Tekrar oyna</button><button id="home" hidden>Ana menü</button>
+<button id="go">♾️ Sonsuz Mod</button><button id="race">🏁 Yarış Modu</button><button id="hard" style="background:#ff4d5e;color:#fff">💀 Hardcore Mod</button><button id="hangar">🚀 Gemiler</button><div id="ships" hidden></div><button id="online" style="background:#9fe8ff">🌍 Online Yarış</button><button id="board" hidden>🏆 Skor Tablosu</button>
+<div id="net" hidden><button id="host">Oda kur</button><input id="code" inputmode="numeric" maxlength="4" placeholder="Oda kodu"><button id="join">Katıl</button></div>
+<div id="top" hidden><input id="nick" maxlength="12" placeholder="Takma adın"><button id="savenick">Adı kaydet</button><div id="list"></div></div><button id="opts">⚙️ Ayarlar</button><button id="zero" hidden style="background:#ff4d5e;color:#fff"></button><button id="snd" hidden></button><button id="mus" hidden></button><button id="back" hidden>Geri</button><button id="rev" hidden style="background:#4dff9a"></button><button id="again" hidden>Tekrar oyna</button><button id="home" hidden>Ana menü</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),T3=THREE;
 let ren;
@@ -279,7 +285,7 @@ mesh(new T3.TorusGeometry(.85,.07,8,32),red,0,0,.5,parts[2]);
 function wear(i){skin_=i;const q=SHIPS[i];hull.color.set(q[2]);red.color.set(q[3]);blue.color.set(q[4]);parts.forEach((g,k)=>g.visible=k===i);save('uzay-gemi',i)}
 if(!SHIPS[skin_]||!owned.includes(skin_))skin_=0;wear(skin_);
 const bubble=mesh(new T3.SphereGeometry(2.3,24,16),new T3.MeshBasicMaterial({color:0x4db8ff,transparent:true,opacity:.22,depthWrite:false}),0,0,0,ship);bubble.visible=false;
-function hangar(){$('t').textContent='Gemiler';$('m').innerHTML='Yıldızların: ⭐ '+wallet+'<br>Özellikler Sonsuz modda geçerli';for(const i of['go','race','hard','hangar','opts'])$$(i,0);$$('ships',1);$$('back',1);
+function hangar(){$('t').textContent='Gemiler';$('m').innerHTML='Yıldızların: ⭐ '+wallet+'<br>Özellikler Sonsuz modda geçerli';for(const i of['go','race','hard','hangar','opts','online','board'])$$(i,0);$$('ships',1);$$('back',1);
 $('ships').innerHTML='';SHIPS.forEach(([name,price],i)=>{const b=document.createElement('button'),has=owned.includes(i);b.textContent=name+(i===skin_?' ✅':has?' — Seç':' — ⭐ '+price);if(!has&&wallet<price)b.style.opacity=.5;
 b.innerHTML+='<small style="display:block;font:500 14px system-ui">'+PERKS[i].text+'</small>';
 b.onclick=()=>{if(!owned.includes(i)){if(wallet<price)return;wallet-=price;owned.push(i);save('uzay-yildiz',wallet);save('uzay-gemiler',JSON.stringify(owned));audio();sfx.power()}wear(i);hangar()};$('ships').appendChild(b)})}
@@ -317,25 +323,53 @@ const zeroText=()=>$('zero').textContent=sure?'⚠️ Emin misin? Tekrar bas':'�
 $('zero').onclick=()=>{if(!sure){sure=true;zeroText();return}sure=false;wiped=true;wallet=best=bestT=bestH=0;owned=[0];wear(0);
 for(const[k,v]of[['uzay-yildiz',0],['uzay-gemiler','[0]'],['yildiz-best',0],['uzay-hard',0],['uzay-yaris',0]])save(k,v);
 flush();zeroText();$('m').textContent='Yıldızlar, gemiler ve rekorlar sıfırlandı ✅';$('b').textContent='Rekor: 0'};
+// online race: two phones talk directly (PeerJS)
+let peer=null,conn=null,online=false,myTime=0,friend=0,lastSend=0;
+const ROOM='uzaysavasi-emirr-';
+function leave(){online=false;const p=peer;peer=conn=null;if(p)try{p.destroy()}catch(e){}}
+function netPanel(msg){$('t').textContent='Online Yarış';$('m').innerHTML=msg;for(const i of['go','race','hard','hangar','opts','online','board','again','rev','home','zero'])$$(i,0);$$('net',1);$$('back',1);$$('menu',1)}
+const lost=msg=>{leave();on=false;wipe();ship.visible=true;menu('Bağlantı yok',msg)};
+function wire(c){conn=c;c.on('open',()=>{if(c!==conn)return;online=true;startOnline()});
+c.on('data',d=>{if(c!==conn||!d)return;const q=racers[0];if(d.again){startOnline();return}if(!q||!online)return;q.td=+d.d||0;q.x=clamp(+d.x||0);if(d.fin){friend=+d.fin;q.td=LEN+20;if(myTime&&!on)result()}});
+c.on('close',()=>{if(c===conn)lost('Arkadaşın oyundan çıktı.')})}
+function newPeer(id){leave();if(!window.Peer){netPanel('Bağlantı servisi yüklenemedi. Sayfayı yenile.');return null}
+const p=new Peer(id);peer=p;p.on('error',e=>{if(p!==peer)return;if(e.type==='unavailable-id'){host();return}lost(e.type==='peer-unavailable'?'Bu kodla oda bulunamadı.':'Bağlanılamadı. İnternetini kontrol edip tekrar dene.')});return p}
+function host(){const code=String(1000+Math.random()*9000|0),p=newPeer(ROOM+code);if(!p)return;netPanel('Bağlanıyor...');$$('net',0);
+p.on('open',()=>{if(p===peer)netPanel('Oda kodun: <b style="font-size:40px">'+code+'</b><br>Arkadaşın bu kodu yazıp Katıl\'a bassın.<br>Bekleniyor...')});
+p.on('connection',c=>{if(p!==peer||conn){c.close();return}wire(c)})}
+function join(){const code=$('code').value.trim();if(!/^\d{4}$/.test(code)){netPanel('4 haneli oda kodunu yaz.');return}const p=newPeer();if(!p)return;netPanel('Bağlanıyor...');
+p.on('open',()=>{if(p===peer)wire(p.connect(ROOM+code,{reliable:true}))})}
+function startOnline(){online=true;start('race');clear(racers);const o=make('rival',0,1);o.rotation.y=Math.PI;o.position.set(0,0,-6);racers.push({o,x:0,d:0,td:0,v:0,ph:0,place:0,remote:true});myTime=friend=0;hud()}
+function result(){const win=!friend||myTime<=friend;menu(win?'🏆 Kazandın!':'2. oldun','Süren: '+myTime.toFixed(1)+' sn<br>'+(friend?'Arkadaşın: '+friend.toFixed(1)+' sn':'Arkadaşın daha bitirmedi'),true);$$('again',!!friend);$('lv').innerHTML=''}
+$('online').onclick=()=>{audio();netPanel('Biri oda kursun,<br>diğeri kodu yazıp katılsın.')};$('host').onclick=host;$('join').onclick=()=>{audio();join()};
+// leaderboard (Firebase Realtime Database address goes here)
+const DB_URL='';
+let pid='',nick='';try{pid=localStorage.getItem('uzay-id')||'';nick=localStorage.getItem('uzay-ad')||''}catch(e){}
+if(!pid){pid='o'+Math.random().toString(36).slice(2,12);save('uzay-id',pid)}
+async function send(){if(!DB_URL||!nick||!best)return;try{await fetch(DB_URL+'/skor/'+pid+'.json',{method:'PUT',body:JSON.stringify({name:nick,score:best})})}catch(e){}}
+async function board(){$('t').textContent='Skor Tablosu';$('m').textContent='Yükleniyor...';for(const i of['go','race','hard','hangar','opts','online','board','zero'])$$(i,0);$$('top',1);$$('back',1);$('nick').value=nick;$('list').textContent='';
+try{const res=await fetch(DB_URL+'/skor.json?orderBy="score"&limitToLast=10');if(!res.ok)throw 0;const rows=Object.entries(await res.json()||{}).sort((a,b)=>b[1].score-a[1].score);
+$('list').textContent='';rows.forEach(([id,q],i)=>{const e=document.createElement('p');e.textContent=(i+1)+'. '+String(q.name).slice(0,12)+' — '+(+q.score||0)+(id===pid?' ⭐':'');$('list').appendChild(e)});$('m').textContent=rows.length?'Sonsuz mod rekorları':'Henüz skor yok.'}catch(e){$('m').textContent='Tablo yüklenemedi.'}}
+$('board').onclick=board;$('savenick').onclick=async()=>{nick=$('nick').value.trim().slice(0,12);save('uzay-ad',nick);await send();if(!$('top').hidden)board()};
 // menu
-function menu(title,msg,over){on=false;$('t').textContent=title;$('m').innerHTML=msg;$$('menu',1);$$('again',over);$$('go',!over);$$('race',!over);$$('hard',!over);$$('opts',!over);$$('hangar',!over);$$('ships',0);$$('rev',0);$$('zero',0);$$('home',over);$$('snd',0);$$('mus',0);$$('back',0)}
+function menu(title,msg,over){on=false;$('t').textContent=title;$('m').innerHTML=msg;$$('menu',1);$$('again',over);$$('go',!over);$$('race',!over);$$('hard',!over);$$('opts',!over);$$('hangar',!over);$$('ships',0);$$('rev',0);$$('zero',0);$$('online',!over);$$('board',!over&&!!DB_URL);$$('net',0);$$('top',0);$$('home',over);$$('snd',0);$$('mus',0);$$('back',0)}
 const HELP='Parmağını sürükle, gemiyi yönet (ya da ok tuşları).<br>Roketler otomatik ateşlenir.<br>Yıldızla gemi al, ölünce yeniden doğ.<br>🟢 üçlü ateş 🔵 kalkan<br>🩷 mıknatıs 🟣 ağır çekim<br>400 puanda boss gelir!<br>Yarış: 2 rakibi geç.<br>Hardcore: tek can, güçlendirme yok!';
 const drop=o=>{sc.remove(o);o.traverse(q=>{if(q.isMesh&&q.geometry!==shotG&&q.geometry!==bitG)q.geometry.dispose()})};
 const clear=l=>{for(const q of l)drop(q.o);l.length=0};
 function wipe(){clear(items);clear(shots);clear(bits);clear(racers);if(gate)drop(gate);gate=null;boss=null;$$('boss',0);$('st').textContent='';$('lv').innerHTML=''}
-function start(m){audio();chT=0;chapter=-1;mode=m;wipe();score=time=spawn=fire=power=banner=px=tx=dist=boost=order=0;level=1;rivalT=4;lives=m==='endless'?3+perk().life:1;revives=0;inv=magnet=slow=0;shield=false;bubble.visible=false;nextBoss=400;on=true;ship.visible=true;ship.position.x=0;ship.rotation.z=0;$$('menu',0);
+function start(m){lastSend=0;audio();chT=0;chapter=-1;mode=m;wipe();score=time=spawn=fire=power=banner=px=tx=dist=boost=order=0;level=1;rivalT=4;lives=m==='endless'?3+perk().life:1;revives=0;inv=magnet=slow=0;shield=false;bubble.visible=false;nextBoss=400;on=true;ship.visible=true;ship.position.x=0;ship.rotation.z=0;$$('menu',0);
 if(m==='race'){speed=40;count=3.99;[['orange',-4,40.5],['green',4,39.5]].forEach(([kind,x,v],i)=>{const o=make('rival',0,i);o.rotation.y=Math.PI;o.position.set(x,0,-6);racers.push({o,x,v,d:0,ph:i*3,place:0})});
 gate=new T3.Group();for(let i=-8;i<8;i++)for(let j=0;j<2;j++)mesh(box(1,1,.3),glow((i+j)&1?0x222222:0xffffff),i+.5,5+j,0,gate);for(const s of[-8.3,8.3])mesh(box(.5,9,.5),glow(0xffd54a),s,1.5,0,gate);gate.visible=false;sc.add(gate);hud()}
 else{$('s').textContent='Skor: 0';$('l').textContent='Seviye 1';$('b').textContent='Rekor: '+(m==='hard'?bestH:best)}}
-$('go').onclick=()=>start('endless');$('race').onclick=()=>start('race');$('hard').onclick=()=>start('hard');$('again').onclick=()=>start(mode);
-$('home').onclick=()=>{wipe();ship.visible=true;menu('Uzay Savaşı',HELP)};
+$('go').onclick=()=>start('endless');$('race').onclick=()=>start('race');$('hard').onclick=()=>start('hard');$('again').onclick=()=>{if(online){if(conn){conn.send({again:1});startOnline()}}else start(mode)};
+$('home').onclick=()=>{leave();wipe();ship.visible=true;menu('Uzay Savaşı',HELP)};
 const sndText=()=>$('snd').textContent='Ses: '+(sound?'Açık 🔊':'Kapalı 🔇');
-$('opts').onclick=()=>{$('t').textContent='Ayarlar';$('m').textContent=cloudOk?'☁️ İlerlemen hesabına kaydediliyor':'📱 İlerlemen sadece bu cihazda kayıtlı';sndText();$$('go',0);$$('race',0);$$('hard',0);$$('opts',0);$$('hangar',0);sure=false;zeroText();$$('zero',1);$$('snd',1);musText();$$('mus',1);$$('back',1)};
+$('opts').onclick=()=>{$('t').textContent='Ayarlar';$('m').textContent=cloudOk?'☁️ İlerlemen hesabına kaydediliyor':'📱 İlerlemen sadece bu cihazda kayıtlı';sndText();$$('go',0);$$('race',0);$$('hard',0);$$('opts',0);$$('hangar',0);$$('online',0);$$('board',0);sure=false;zeroText();$$('zero',1);$$('snd',1);musText();$$('mus',1);$$('back',1)};
 const musText=()=>$('mus').textContent='Müzik: '+(music?'Açık 🎵':'Kapalı');
 $('mus').onclick=()=>{music=!music;save('uzay-muzik',music?1:0);musText()};
 $('snd').onclick=()=>{sound=!sound;save('uzay-ses',sound?1:0);audio();sndText();sfx.star()};
 $('hangar').onclick=hangar;
-$('back').onclick=()=>menu('Uzay Savaşı',HELP);
+$('back').onclick=()=>(leave(),menu('Uzay Savaşı',HELP));
 // input
 const c=$('c'),clamp=v=>Math.max(-LIM,Math.min(LIM,v));
 c.onpointerdown=e=>{drag=e.clientX;c.setPointerCapture(e.pointerId)};
@@ -345,7 +379,7 @@ onkeydown=e=>{if(e.key==='ArrowLeft')key=-1;if(e.key==='ArrowRight')key=1};
 onkeyup=e=>{if(e.key.startsWith('Arrow'))key=0};
 function add(n){score+=n;$('s').textContent='Skor: '+score;const l=1+Math.floor(score/300);if(l>level){level=l;banner=2.2;$('l').textContent='Seviye '+l;$('lv').innerHTML='SEVİYE '+l+'<small>'+['Zorluk: Orta','Zorluk: Zor','Zorluk: Çok zor','Zorluk: Efsane','Zorluk: İmkânsız'][Math.min(l-2,4)]+'</small>';sfx.level()}}
 function boom(p,col){const m=glow(col);for(let i=0;i<14;i++){const o=mesh(bitG,m,p.x,p.y,p.z);bits.push({o,v:new T3.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(16),t:.5})}}
-function end(){setTimeout(flush,0);ship.visible=false;$$('boss',0);boom(ship.position,0x5ee0ff);sfx.boom();sfx.lose();$('lv').innerHTML='';const h=mode==='hard',old=h?bestH:best,rec=score>old;if(rec){if(h)bestH=score;else best=score;save(h?'uzay-hard':'yildiz-best',score)}
+function end(){setTimeout(send,0);setTimeout(flush,0);ship.visible=false;$$('boss',0);boom(ship.position,0x5ee0ff);sfx.boom();sfx.lose();$('lv').innerHTML='';const h=mode==='hard',old=h?bestH:best,rec=score>old;if(rec){if(h)bestH=score;else best=score;save(h?'uzay-hard':'yildiz-best',score)}
 $('b').textContent='Rekor: '+Math.max(score,old);menu(rec?'Yeni rekor!':'Vuruldun!',(h?'Hardcore skorun: ':'Skorun: ')+score+'<br>Yıldızların: ⭐ '+wallet,true);
 $$('rev',1);$('rev').textContent='💖 Yeniden doğ — ⭐ '+cost();$('rev').style.opacity=wallet<cost()?.5:1}
 const cost=()=>10*(revives+1);
@@ -384,16 +418,18 @@ else if(inv<=0){m.dead=true;hit();if(!on)break}}
 if(p.z>12)m.dead=true}
 sweep();if(!on)return;bubble.visible=shield;ship.visible=inv<=0||inv*8%2<1;status();if(banner>0){banner-=dt;if(banner<=0)$('lv').innerHTML=''}}
 const rank=()=>1+racers.filter(q=>q.d>dist).length;
-function hud(){$('s').textContent='Sıra: '+rank()+'/3';$('l').textContent='Yol: %'+Math.min(100,dist/LEN*100|0);$('b').textContent='Süre: '+time.toFixed(1)}
+function hud(){$('s').textContent='Sıra: '+rank()+'/'+(racers.length+1);$('l').textContent='Yol: %'+Math.min(100,dist/LEN*100|0);$('b').textContent='Süre: '+time.toFixed(1)}
 function race(dt){
 if(count>0){const before=Math.ceil(count);count-=dt;const now=Math.ceil(count);if(now!==before||count>3.95){if(now>0&&now<4){$('lv').textContent=now;sfx.beep()}}if(count<=0){$('lv').textContent='BAŞLA!';banner=1;sfx.beep(true)}return}
 time+=dt;boost-=dt;speed+=((boost>0?65:40)-speed)*Math.min(1,dt*(boost>0?6:.8));dist+=speed*dt;
 if(banner>0){banner-=dt;if(banner<=0)$('lv').innerHTML=''}
-racers.forEach((q,i)=>{const gap=q.d-dist,v=q.v+Math.sin(time*.7+q.ph)*4+(gap>45?-5:gap<-45?6:0),was=q.d;q.d+=v*dt;if(was<LEN&&q.d>=LEN)q.place=++order;
+racers.forEach((q,i)=>{if(q.remote){q.d+=(q.td-q.d)*Math.min(1,dt*10);const p=q.o.position;p.x=q.x;p.z=Math.max(-90,-(q.d-dist)-5);q.o.visible=p.z<7;return}const gap=q.d-dist,v=q.v+Math.sin(time*.7+q.ph)*4+(gap>45?-5:gap<-45?6:0),was=q.d;q.d+=v*dt;if(was<LEN&&q.d>=LEN)q.place=++order;
 const p=q.o.position;p.x=q.x+Math.sin(time*1.3+q.ph)*2;p.z=Math.max(-90,-(q.d-dist)-5);q.o.visible=p.z<7;q.o.rotation.z=-Math.cos(time*1.3+q.ph)*.3});
 spawn-=dt;if(spawn<=0&&dist<LEN-60){const good=Math.random()<.28,r=good?.8:.8+Math.random()*.7,o=make(good?'power':'rock',r);o.position.set((Math.random()*2-1)*LIM,0,-90);items.push({type:good?'power':'rock',o,r});spawn=.55}
 for(const m of items){const p=m.o.position,was=p.z;p.z+=speed*dt;m.o.rotation.y+=dt*2;if(!m.dead&&p.z>-1.2&&was<1.4&&Math.abs(p.x-px)<m.r+.7){m.dead=true;if(m.type==='power'){boost=2;sfx.power()}else{speed=14;boost=0;boom(p,0xd9a089);sfx.boom()}}if(p.z>12)m.dead=true}
+if(online&&conn&&time-lastSend>.06){lastSend=time;conn.send({d:dist,x:px})}
 sweep();gate.position.z=-(LEN-dist);gate.visible=LEN-dist<120;hud();
+if(dist>=LEN&&online){myTime=+time.toFixed(2);if(!bestT||time<bestT){bestT=time;save('uzay-yaris',time.toFixed(1))}if(conn)conn.send({d:LEN+20,x:px,fin:myTime});on=false;sfx.level();result();return}
 if(dist>=LEN){const place=order+1,rec=!bestT||time<bestT;if(rec){bestT=time;save('uzay-yaris',time.toFixed(1))}
 if(place===1)sfx.level();else sfx.lose();$('lv').innerHTML='';menu(place===1?'🏆 Birinci!':place+'. oldun','Süren: '+time.toFixed(1)+' sn<br>En iyi süre: '+(+bestT).toFixed(1)+' sn',true)}}
 function loop(now){const dt=Math.min((now-last)/1000,.033),t=now/1000;last=now;
